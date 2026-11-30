@@ -75,7 +75,11 @@ var (
 			Subsystem: typeutil.ProxyRole,
 			Name:      "sq_latency",
 			Help:      "latency of search or query successfully",
-			Buckets:   buckets,
+			Buckets: []float64{
+				1, 5, 10, 20, 25, 30, 35, 40, 45, 50, 55, 60, 100,
+				200, 400, 800, 1600, 3200, 6400, 12800, 25600, 51200,
+				60000,
+			},
 		}, []string{nodeIDLabelName, queryTypeLabelName, databaseLabelName, collectionName})
 
 	// ProxyCollectionSQLatency record the latency of search successfully, per collection

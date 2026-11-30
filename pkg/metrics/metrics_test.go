@@ -47,6 +47,37 @@ func TestRegisterMetrics(t *testing.T) {
 	})
 }
 
+func TestProxySQLatencyBuckets(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(ProxySQLatency)
+	labels := []string{"0", SearchLabel, "default", "test_latency_buckets"}
+	t.Cleanup(func() {
+		ProxySQLatency.DeleteLabelValues(labels...)
+	})
+	observer := ProxySQLatency.WithLabelValues(labels...)
+	for _, latency := range []float64{60, 61, 60000, 60001} {
+		observer.Observe(latency)
+	}
+
+	families, err := registry.Gather()
+	require.NoError(t, err)
+	require.Len(t, families, 1)
+	require.Equal(t, "milvus_proxy_sq_latency", families[0].GetName())
+	require.Len(t, families[0].GetMetric(), 1)
+	histogram := families[0].GetMetric()[0].GetHistogram()
+	actual := make([]float64, 0, len(histogram.GetBucket()))
+	for _, bucket := range histogram.GetBucket() {
+		actual = append(actual, bucket.GetUpperBound())
+	}
+	require.Equal(t, []float64{
+		1, 5, 10, 20, 25, 30, 35, 40, 45, 50, 55, 60, 100,
+		200, 400, 800, 1600, 3200, 6400, 12800, 25600, 51200, 60000,
+	}, actual)
+	require.Equal(t, uint64(1), histogram.GetBucket()[11].GetCumulativeCount())
+	require.Equal(t, uint64(3), histogram.GetBucket()[len(actual)-1].GetCumulativeCount())
+	require.Equal(t, uint64(4), histogram.GetSampleCount())
+}
+
 func TestRegisterQueryCoordInitializesLoadDemandMetrics(t *testing.T) {
 	QueryCoordLoadDemandMemoryBytes.DeleteLabelValues(common.DefaultResourceGroupName)
 	QueryCoordLoadDemandDiskBytes.DeleteLabelValues(common.DefaultResourceGroupName)
