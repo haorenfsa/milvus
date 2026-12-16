@@ -503,6 +503,32 @@ var (
 		}, []string{nodeIDLabelName, msgTypeLabelName, databaseLabelName, collectionName})
 )
 
+// ProxyRequestStatusLabel encodes the request outcome using the status values
+// emitted by Milvus 2.6.19–2.6.21.
+func ProxyRequestStatusLabel(status, cause string) string {
+	switch status {
+	case FailLabel:
+		switch cause {
+		case CauseUser:
+			return "fail_input"
+		case CauseSystem:
+			return "fail_system"
+		case CauseCancel:
+			return CancelLabel
+		}
+	case RejectedLabel:
+		switch cause {
+		case CauseUser:
+			return "rejected_user"
+		case CauseSystem:
+			return "rejected_system"
+		case CauseCancel:
+			return CancelLabel
+		}
+	}
+	return status
+}
+
 // RegisterProxy registers Proxy metrics
 func RegisterProxy(registry *prometheus.Registry) {
 	registry.MustRegister(ProxyReceivedNQ)

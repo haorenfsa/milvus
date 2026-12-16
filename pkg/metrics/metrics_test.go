@@ -29,6 +29,30 @@ import (
 	"github.com/milvus-io/milvus/pkg/v2/common"
 )
 
+func TestProxyRequestStatusLabel(t *testing.T) {
+	cases := []struct {
+		status string
+		cause  string
+		want   string
+	}{
+		{FailLabel, CauseUser, "fail_input"},
+		{FailLabel, CauseSystem, "fail_system"},
+		{RejectedLabel, CauseUser, "rejected_user"},
+		{RejectedLabel, CauseSystem, "rejected_system"},
+		{FailLabel, CauseCancel, "cancel"},
+		{RejectedLabel, CauseCancel, "cancel"},
+		{SuccessLabel, CauseNA, "success"},
+		{TotalLabel, CauseNA, "total"},
+		{RetryLabel, CauseNA, "retry"},
+		{AbandonLabel, CauseNA, "abandon"},
+		{FailLabel, CauseNA, "fail"},
+		{RejectedLabel, CauseNA, "rejected"},
+	}
+	for _, tc := range cases {
+		assert.Equal(t, tc.want, ProxyRequestStatusLabel(tc.status, tc.cause), "status=%q cause=%q", tc.status, tc.cause)
+	}
+}
+
 func TestRegisterMetrics(t *testing.T) {
 	assert.NotPanics(t, func() {
 		r := prometheus.NewRegistry()

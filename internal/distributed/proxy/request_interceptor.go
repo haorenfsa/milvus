@@ -69,12 +69,13 @@ func UnaryRequestStatsInterceptor(ctx context.Context, req any, rpcInfo *grpc.Un
 	start := time.Now()
 	resp, err := handler(ctx, req)
 	label, cause := requestutil.ParseMetricLabel(resp, err)
+	metricStatus := metrics.ProxyRequestStatusLabel(label, cause)
 
 	// set metrics for state code
 	metrics.ProxyFunctionCall.WithLabelValues(
 		strconv.FormatInt(paramtable.GetNodeID(), 10),
 		methodTag,
-		label,
+		metricStatus,
 		cause,
 		dbName,
 		collectionName,
@@ -113,7 +114,7 @@ func UnaryRequestStatsInterceptor(ctx context.Context, req any, rpcInfo *grpc.Un
 	metrics.ProxyGRPCLatency.WithLabelValues(
 		strconv.FormatInt(paramtable.GetNodeID(), 10),
 		methodTag,
-		label,
+		metricStatus,
 		cause,
 	).Observe(float64(time.Since(start).Milliseconds()))
 

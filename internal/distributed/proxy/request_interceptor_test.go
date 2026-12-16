@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/suite"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -84,7 +85,7 @@ func (suite *StatsInterceptorSuite) TestUnaryRequestStatsInterceptor() {
 			},
 			expectLabels: [][]string{
 				{paramtable.GetStringNodeID(), "CreateCollection", metrics.TotalLabel, metrics.CauseNA, dbName, collection},
-				{paramtable.GetStringNodeID(), "CreateCollection", metrics.FailLabel, metrics.CauseSystem, dbName, collection},
+				{paramtable.GetStringNodeID(), "CreateCollection", "fail_system", metrics.CauseSystem, dbName, collection},
 			},
 		},
 		{
@@ -120,15 +121,23 @@ func (suite *StatsInterceptorSuite) TestUnaryRequestStatsInterceptor() {
 			},
 			expectLabels: [][]string{
 				{paramtable.GetStringNodeID(), "CreateCollection", metrics.TotalLabel, metrics.CauseNA, dbName, collection},
-				// Unauthenticated is the caller's fault -> rejected, cause=user.
-				{paramtable.GetStringNodeID(), "CreateCollection", metrics.RejectedLabel, metrics.CauseUser, dbName, collection},
+				// Unauthenticated is the caller's fault -> rejected_user, cause=user.
+				{paramtable.GetStringNodeID(), "CreateCollection", "rejected_user", metrics.CauseUser, dbName, collection},
 			},
 		},
 	}
 
 	for _, tc := range cases {
 		suite.Run(tc.tag, func() {
+			outcomeLabels := tc.expectLabels[1][:4]
+			metrics.ProxyGRPCLatency.DeleteLabelValues(outcomeLabels...)
+			defer metrics.ProxyGRPCLatency.DeleteLabelValues(outcomeLabels...)
+
 			UnaryRequestStatsInterceptor(ctx, tc.req, tc.info, tc.handler)
+			observation := &dto.Metric{}
+			histogram := metrics.ProxyGRPCLatency.WithLabelValues(outcomeLabels...).(prometheus.Metric)
+			suite.Require().NoError(histogram.Write(observation))
+			suite.Equal(uint64(1), observation.GetHistogram().GetSampleCount())
 			for _, labels := range tc.expectLabels {
 				suite.MetricsEqual(metrics.ProxyFunctionCall.WithLabelValues(labels...), 1)
 			}
